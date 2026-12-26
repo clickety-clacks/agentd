@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+runner=${ORG_E2E_RUNNER:-$(command -v org-e2e)}
+# Normal setup is idempotent and preserves the repository's native journey.
+python3 "$runner" init "$root"
+stage=$(mktemp -d)
+cleanup() { python3 -c 'import shutil, sys; shutil.rmtree(sys.argv[1])' "$stage"; }
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+python3 "$runner" init "$stage"
+revision=$(git rev-parse HEAD)
+git archive "$revision" > "$stage/org-e2e/inputs/source.tar"
+printf '%s\n' "$revision" > "$stage/org-e2e/inputs/revision.txt"
+git show "$revision:org-e2e/journey.sh" > "$stage/org-e2e/journey.sh"
+python3 "$runner" run "$stage" "$@"

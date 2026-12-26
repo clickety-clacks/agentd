@@ -1,0 +1,45 @@
+name: product journeys
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.inventory.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: inventory
+        run: |
+          python3 - <<'PY'
+          import json, os
+          inventory = json.load(open('org-e2e/subprojects.json'))
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('matrix=' + json.dumps({'include': [{'subproject': name, **entry} for name, entry in inventory.items()]}) + '\n')
+          PY
+  journeys:
+    needs: discover
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build candidate binaries
+        run: cargo build --locked --bins
+      - name: Exercise ${{ matrix.subproject }}
+        env:
+          JOURNEY_ENTRY: ${{ matrix.entry }}
+        run: |
+          set -o pipefail
+          printf 'tested_revision=%s\n' "$GITHUB_SHA" > journey.log
+          bash -c "$JOURNEY_ENTRY" 2>&1 | tee -a journey.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: journey-${{ matrix.subproject }}
+          path: journey.log
