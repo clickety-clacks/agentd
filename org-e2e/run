@@ -2,7 +2,7 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
-runner=${ORG_E2E_RUNNER:?Set ORG_E2E_RUNNER to the Ops shared org-e2e entry}
+runner=${ORG_E2E_RUNNER:-$(command -v org-e2e)}
 # Normal setup is idempotent and preserves the repository's native journey.
 python3 "$runner" init "$root"
 stage=$(mktemp -d)

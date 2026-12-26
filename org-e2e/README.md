@@ -9,8 +9,11 @@ place. Add a subproject's command to the inventory to include it automatically.
 For the shared Ops disposable Linux allocation, commit the candidate then run:
 
 ```sh
-ORG_E2E_RUNNER=/path/to/shared/org-e2e sh org-e2e/run linux --wait 60
+sh org-e2e/run linux --wait 60
 ```
+
+The launcher locates `org-e2e` on `PATH`. To use a specific shared runner, set
+`ORG_E2E_RUNNER=/path/to/shared/org-e2e`; that value takes precedence over PATH.
 
 The adapter runs the shared idempotent `init` during normal setup, preserving
 the repository entry and journey. It initializes a private per-run staging
