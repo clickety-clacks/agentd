@@ -146,3 +146,11 @@ the package test; it cannot compile code. No particular runner hostname is
 part of the bridge contract. This helper does not run
 `scripts/real-smoke.sh` or establish interoperability with the matching N2
 implementation.
+
+## Automatic shared-runner journeys
+
+[The subproject inventory and adapter](../org-e2e/README.md) provide automatic
+per-subproject CI journeys and the shared Ops disposable-guest entry. The guest
+runs the existing tests plus real systemd lifecycle, CLI, and bridge executable
+journeys. The bridge peer is synthetic; report it separately from the existing
+exact-pair attention-daemon interoperability check.

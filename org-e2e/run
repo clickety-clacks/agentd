@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+mkdir -p org-e2e/inputs
+git archive HEAD > org-e2e/inputs/source.tar
+git rev-parse HEAD > org-e2e/inputs/revision.txt
+exec python3 "${ORG_E2E_RUNNER:?Set ORG_E2E_RUNNER to the Ops shared org-e2e entry}" run "$root" linux "$@"
