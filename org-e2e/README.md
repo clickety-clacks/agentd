@@ -17,12 +17,16 @@ The launcher locates `org-e2e` on `PATH`. To use a specific shared runner, set
 
 The adapter runs the shared idempotent `init` during normal setup, preserving
 the repository entry and journey. It initializes a private per-run staging
-directory, archives HEAD into `inputs` and delegates allocation, isolation,
+directory, archives HEAD into `inputs`, stages its locked crates as
+`inputs/vendor.tar.gz` and delegates allocation, isolation,
 reset and cleanup to the shared runner. It does not allocate machines or start
 another runner. The shared runner supplies `ORG_E2E_INPUTS` and an empty work
-directory to `journey.sh`; source and revision are explicit inputs. The guest
-needs Rust with edition 2024 support, Python 3, Linux procfs and a working
-systemd user manager. It runs all existing locked Cargo tests and both product
+directory to `journey.sh`; source and revision are explicit inputs. Staging
+downloads every crate pinned in that revision's `Cargo.lock` from crates.io and
+checks it against the lockfile checksum (`org-e2e/vendor.py`), so staging needs
+Git, Python 3 and HTTPS access to crates.io. The journey builds offline from
+those sources, so the guest needs no network access. The guest needs Rust with
+edition 2024 support, Python 3, Linux procfs and a working systemd user manager. It runs all existing locked Cargo tests and both product
 journeys with the real shipped user unit, including start, restart, stop and
 socket removal. Guest stdout is retained in the shared runner's evidence log.
 This systemd mode installs only inside the disposable account. Never invoke

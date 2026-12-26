@@ -14,5 +14,8 @@ python3 "$runner" init "$stage"
 revision=$(git rev-parse HEAD)
 git archive "$revision" > "$stage/org-e2e/inputs/source.tar"
 printf '%s\n' "$revision" > "$stage/org-e2e/inputs/revision.txt"
+git show "$revision:Cargo.lock" > "$stage/Cargo.lock"
+python3 "$root/org-e2e/vendor.py" "$stage/Cargo.lock" "$stage/vendor"
+tar -C "$stage" -cf - vendor | gzip -n > "$stage/org-e2e/inputs/vendor.tar.gz"
 git show "$revision:org-e2e/journey.sh" > "$stage/org-e2e/journey.sh"
 python3 "$runner" run "$stage" "$@"
