@@ -3,7 +3,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
-use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
@@ -123,9 +123,6 @@ fn protocol_byte_limit_and_closed_errors() {
 fn real_procfs_roster_stream_activity_and_exit_deadline() {
     let runtime = TestDir::new("runtime");
     let shared_cwd = TestDir::new("shared-cwd");
-    let commands = TestDir::new("commands");
-    symlink("/bin/sleep", commands.0.join("codex")).unwrap();
-    symlink("/bin/sleep", commands.0.join("claude")).unwrap();
     let daemon = Daemon::start(&runtime.0);
     let mut subscription = UnixStream::connect(&daemon.socket).unwrap();
     subscription
@@ -138,22 +135,10 @@ fn real_procfs_roster_stream_activity_and_exit_deadline() {
     let _: Snapshot = read_snapshot(&mut reader);
 
     let start = Instant::now();
-    spawn_named(
-        &commands.0.join("codex"),
-        &shared_cwd.0,
-        "CODEX_ONE_SENTINEL",
-    );
-    spawn_named(
-        &commands.0.join("codex"),
-        &shared_cwd.0,
-        "CODEX_TWO_SENTINEL",
-    );
-    spawn_named(
-        &commands.0.join("codex"),
-        &shared_cwd.0,
-        "CODEX_THREE_SENTINEL",
-    );
-    spawn_named(&commands.0.join("claude"), &shared_cwd.0, "CLAUDE_SENTINEL");
+    spawn_named("codex", &shared_cwd.0, "CODEX_ONE_SENTINEL");
+    spawn_named("codex", &shared_cwd.0, "CODEX_TWO_SENTINEL");
+    spawn_named("codex", &shared_cwd.0, "CODEX_THREE_SENTINEL");
+    spawn_named("claude", &shared_cwd.0, "CLAUDE_SENTINEL");
     let present = wait_for_snapshot(&mut reader, |snapshot| {
         matching_agents(snapshot, &shared_cwd.0).len() == 4
     });
@@ -461,13 +446,7 @@ fn hook_adapter_discards_payload_and_fails_open_with_a_typed_diagnostic() {
 fn name_set_restart_clear_and_stale_identity_are_exact_and_persistent() {
     let runtime = TestDir::new("name-runtime");
     let cwd = TestDir::new("name-cwd");
-    let commands = TestDir::new("name-command");
-    symlink("/bin/sleep", commands.0.join("codex")).unwrap();
-    spawn_named(
-        &commands.0.join("codex"),
-        &cwd.0,
-        "DO_NOT_CAPTURE_NAME_SENTINEL",
-    );
+    spawn_named("codex", &cwd.0, "DO_NOT_CAPTURE_NAME_SENTINEL");
     let daemon = Daemon::start(&runtime.0);
     let initial = wait_for_matching_agent(&daemon.socket, &cwd.0);
     let agent = initial
@@ -792,10 +771,12 @@ fn matching_agents<'a>(snapshot: &'a Snapshot, cwd: &Path) -> Vec<&'a agentd::mo
         .collect()
 }
 
-fn spawn_named(command: &Path, cwd: &Path, sentinel: &str) {
+fn spawn_named(name: &str, cwd: &Path, sentinel: &str) {
     let status = Command::new("setsid")
         .arg("--fork")
-        .arg(command)
+        .arg("python3")
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/named-process.py"))
+        .arg(name)
         .arg("30")
         .current_dir(cwd)
         .env("AGENTD_PRIVACY_SENTINEL", sentinel)

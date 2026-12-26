@@ -99,10 +99,8 @@ def main():
             assert stat.S_IMODE(sock.stat().st_mode) == 0o600
             # Set the kernel comm explicitly: a utility invoked via a symlink
             # may reset its own name. Discovery uses comm, not argv or a path.
-            process = start(sys.executable, '-c',
-                            'import ctypes, time; '
-                            'assert ctypes.CDLL(None).prctl(15, b"codex", 0, 0, 0) == 0; '
-                            'time.sleep(300)', cwd=work)
+            process = start(sys.executable, str(root / 'tests/fixtures/named-process.py'),
+                            'codex', '300', cwd=work)
             eventually(lambda: Path(f'/proc/{process.pid}/comm').read_text().strip() == 'codex')
             def record():
                 return next((a for a in snapshot()['agents'] if a['id']['pid'] == process.pid), None)

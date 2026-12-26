@@ -29,6 +29,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Diagnose synthetic utility naming
+        if: matrix.subproject == 'core'
+        run: |
+          python3 - <<'PYTHON'
+          import pathlib, subprocess, tempfile, time
+          with tempfile.TemporaryDirectory() as folder:
+              executable = pathlib.Path(folder) / 'codex'
+              executable.symlink_to('/bin/sleep')
+              child = subprocess.Popen([str(executable), '30'])
+              try:
+                  time.sleep(.1)
+                  print('symlink_fixture_comm=' + pathlib.Path(f'/proc/{child.pid}/comm').read_text().strip())
+              finally:
+                  child.terminate()
+                  print('symlink_fixture_exit=' + str(child.wait()))
+          PYTHON
       - name: Build candidate binaries
         run: cargo build --locked --bins
       - name: Exercise ${{ matrix.subproject }}
