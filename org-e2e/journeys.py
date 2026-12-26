@@ -59,6 +59,8 @@ def main():
             except ProcessLookupError:
                 pass
             child.wait(timeout=10)
+            if child in children:
+                children.remove(child)
 
         def cli(*command):
             return run(binary, *command, env=env)
@@ -171,7 +173,7 @@ def main():
             assert not sock.exists()
             print('PASS teardown: removal and socket cleanup', flush=True)
         finally:
-            for child in reversed(children):
+            for child in reversed(children[:]):
                 stop(child)
             if service_started:
                 run('systemctl', '--user', 'stop', 'agentd.service')
