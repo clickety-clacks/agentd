@@ -1,13 +1,18 @@
-#!/usr/bin/env bash
-set -euo pipefail
-root=$(cd -- "$(dirname -- "$0")/.." && pwd)
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
+runner=${ORG_E2E_RUNNER:?Set ORG_E2E_RUNNER to the Ops shared org-e2e entry}
+# Normal setup is idempotent and preserves the repository's native journey.
+python3 "$runner" init "$root"
 stage=$(mktemp -d)
 cleanup() { python3 -c 'import shutil, sys; shutil.rmtree(sys.argv[1])' "$stage"; }
 trap cleanup EXIT
-mkdir -p "$stage/org-e2e/inputs"
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+python3 "$runner" init "$stage"
 revision=$(git rev-parse HEAD)
 git archive "$revision" > "$stage/org-e2e/inputs/source.tar"
 printf '%s\n' "$revision" > "$stage/org-e2e/inputs/revision.txt"
 git show "$revision:org-e2e/journey.sh" > "$stage/org-e2e/journey.sh"
-python3 "${ORG_E2E_RUNNER:?Set ORG_E2E_RUNNER to the Ops shared org-e2e entry}" run "$stage" linux "$@"
+python3 "$runner" run "$stage" "$@"

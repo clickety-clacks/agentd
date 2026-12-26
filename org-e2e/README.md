@@ -9,10 +9,12 @@ place. Add a subproject's command to the inventory to include it automatically.
 For the shared Ops disposable Linux allocation, commit the candidate then run:
 
 ```sh
-ORG_E2E_RUNNER=/path/to/shared/org-e2e org-e2e/run
+ORG_E2E_RUNNER=/path/to/shared/org-e2e sh org-e2e/run linux --wait 60
 ```
 
-The adapter archives HEAD into `inputs` and delegates allocation, isolation,
+The adapter runs the shared idempotent `init` during normal setup, preserving
+the repository entry and journey. It initializes a private per-run staging
+directory, archives HEAD into `inputs` and delegates allocation, isolation,
 reset and cleanup to the shared runner. It does not allocate machines or start
 another runner. The shared runner supplies `ORG_E2E_INPUTS` and an empty work
 directory to `journey.sh`; source and revision are explicit inputs. The guest
