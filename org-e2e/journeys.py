@@ -171,7 +171,10 @@ def main():
                         assert post['message_id'].startswith('needs_attention@')
                         subscribe = receive()
                         assert subscribe['type'] == 'subscribe' and subscribe['sender_ids'] == []
-                        stream.write(b'{"v":1,"type":"snapshot","messages":[]}\n')
+                        # A real peer includes the post it just accepted in its
+                        # open-message snapshot; an empty list means it is closed.
+                        stream.write((json.dumps({'v': 1, 'type': 'snapshot',
+                                                  'messages': [{'message': post}]}) + '\n').encode())
                         cli('activity', '--pid', str(process.pid), '--state', 'idle')
                         clear = receive()
                         assert clear['type'] == 'lifecycle' and clear['state'] == 'cleared'
