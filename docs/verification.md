@@ -2,6 +2,10 @@
 
 Run these pre-review commands from a clean Linux checkout:
 
+The procfs integration fixtures require Python 3. They set their kernel process
+names explicitly with `prctl`, so discovery tests do not depend on how the
+system's `sleep` utility handles an executable symlink.
+
 ```sh
 cargo test --lib
 cargo test --test integration
