@@ -85,6 +85,8 @@ def main():
                     destination.write_bytes(source.read_bytes())
                     destination.chmod(source.stat().st_mode & 0o777)
                     installed.append(destination)
+                binary = str(Path.home() / '.local/bin/agentd')
+                env['PATH'] = str(Path.home() / '.local/bin') + ':' + env['PATH']
                 run('systemctl', '--user', 'daemon-reload')
                 run('systemctl', '--user', 'start', 'agentd.service')
                 service_started = True
@@ -113,10 +115,23 @@ def main():
                     for line in watch.stdout:
                         frames.put(json.loads(line))
                 threading.Thread(target=read_watch, daemon=True).start()
-                assert frames.get(timeout=5)['type'] == 'snapshot'
+                initial = frames.get(timeout=5)
+                assert initial['type'] == 'snapshot'
+                def watched(predicate):
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        frame = frames.get(timeout=max(.01, deadline - time.monotonic()))
+                        assert frame['type'] == 'snapshot'
+                        if any(a['id']['pid'] == process.pid and predicate(a)
+                               for a in frame['agents']):
+                            assert frame['revision'] > initial['revision']
+                            return frame
+                    raise AssertionError('watch did not report the requested change')
                 assert cli('activity', '--pid', str(process.pid), '--state', 'active') == ''
+                watched(lambda a: a['activity']['state'] == 'active')
                 eventually(lambda: record()['activity']['state'] == 'active')
                 assert cli('name', '--pid', str(process.pid), 'Journey agent') == ''
+                watched(lambda a: a['name'] == 'Journey agent')
                 assert record()['name'] == 'Journey agent'
                 stop(watch)
                 if args.systemd:
