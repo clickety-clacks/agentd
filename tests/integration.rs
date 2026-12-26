@@ -775,7 +775,7 @@ fn spawn_named(name: &str, cwd: &Path, sentinel: &str) {
     let status = Command::new("setsid")
         .arg("--fork")
         .arg("python3")
-        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/named-process.py"))
+        .arg(std::env::current_dir().unwrap().join("tests/fixtures/named-process.py"))
         .arg(name)
         .arg("30")
         .current_dir(cwd)
