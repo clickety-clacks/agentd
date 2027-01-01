@@ -1,5 +1,5 @@
 {
   "core": {"entry": "python3 org-e2e/journeys.py --select core", "platform": "linux", "covers": ["daemon", "CLI", "procfs roster", "watch", "activity", "names", "restart", "socket cleanup"]},
   "attention": {"entry": "python3 org-e2e/journeys.py --select attention", "platform": "linux", "covers": ["bridge executable", "real Agentd watch", "shared attention protocol peer", "post", "clear", "core independence"]},
-  "packaging": {"entry": "cargo test --locked --test release", "platform": "linux", "covers": ["core-only archive", "optional bridge archive"]}
+  "packaging": {"entry": "cargo test --locked --test release", "platform": "linux", "covers": ["core-only archive", "optional bridge archive", "Arch installed README", "source-only documentation regression"]}
 }

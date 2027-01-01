@@ -42,7 +42,11 @@ listener, process removal, and socket cleanup. The bridge journey launches the
 real executable against the real Agentd watch stream and a synthetic local
 attention protocol peer, checking post, empty-sender subscription, clear, and
 roster availability after bridge shutdown. Packaging reuses the existing release
-suite for core-only and optional-bridge archives.
+suite for core-only and optional-bridge archives. The core packaging journey
+also invokes the Arch recipe against the extracted payload and checksum-verified
+installed guide, checks its installed documentation path and user commands, and
+rejects the absent source-file references from Check A. It uses local inputs
+offline; verification of a release candidate archive remains a release check.
 
 These journeys do not authenticate genuine coding-agent processes, test reboot
 or fresh login, or prove interoperability with the independent attention daemon.

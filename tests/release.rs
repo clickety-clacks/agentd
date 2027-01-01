@@ -29,14 +29,86 @@ fn package(output: &Path, attention_binary: &Path) -> std::process::Output {
     command.output().unwrap()
 }
 
+// Exercise the Arch recipe with the release payload already extracted, as makepkg
+// does. The pinned guide is staged locally so the isolated journey stays offline.
+fn assert_arch_installed_readme(extracted_release: &Path, scratch: &Path) {
+    let stage = scratch.join("arch");
+    fs::create_dir(&stage).unwrap();
+    let result = Command::new("bash")
+        .args(["-euo", "pipefail", "-c", r#"
+repo=$1
+srcdir=$2
+pkgdir=$3
+source "$repo/packaging/arch/PKGBUILD"
+[[ "${source[1]}" == "${_readme_source}::https://raw.githubusercontent.com/clickety-clacks/agentd/${_readme_commit}/docs/installed-README.md" ]]
+[[ "$_readme_commit" =~ ^[0-9a-f]{40}$ ]]
+# Use real candidate binaries and its original README from the extracted archive.
+# Only the separately downloaded inputs are supplied from the source snapshot.
+cp "$repo/docs/installed-README.md" "$srcdir/$_readme_source"
+printf '%s  %s\n' "${sha256sums[1]}" "$srcdir/$_readme_source" | sha256sum -c -
+cp "$repo/LICENSE" "$srcdir/$_license_source"
+cp "$repo/packaging/arch/agentd.service" "$srcdir/agentd.service"
+package_agentd
+"#, "arch-readme-journey"])
+        .arg(root())
+        .arg(extracted_release)
+        .arg(&stage)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "Arch packaging failed: {}{}",
+        String::from_utf8_lossy(&result.stdout),
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let installed = fs::read(stage.join("usr/share/doc/agentd/README.md")).unwrap();
+    assert_eq!(
+        installed,
+        fs::read(root().join("docs/installed-README.md")).unwrap()
+    );
+    assert_ne!(
+        installed,
+        fs::read(root().join("README.md")).unwrap(),
+        "Arch must install the customer guide, not the source README"
+    );
+    let guide = String::from_utf8(installed).unwrap();
+    for command in [
+        "agentd list",
+        "agentd watch --json",
+        "systemctl --user enable --now agentd.service",
+        "agentd integrate install claude",
+        "agentd integrate install codex",
+    ] {
+        assert!(
+            guide.contains(command),
+            "missing installed-user instruction: {command}"
+        );
+    }
+    for missing_source_path in [
+        "skills/agentd/SKILL.md",
+        ".github/workflows/release.yml",
+        "Cargo.toml",
+        "Cargo.lock",
+        "scripts/package-release.sh",
+        ".github/workflows/ci.yml",
+        "docs/verification.md",
+        "scripts/real-smoke.sh",
+    ] {
+        assert!(
+            !guide.contains(missing_source_path),
+            "installed README refers to absent source file: {missing_source_path}"
+        );
+    }
+    assert!(stage.join("usr/bin/agentd").is_file());
+    assert!(stage.join("usr/lib/systemd/user/agentd.service").is_file());
+}
+
 #[test]
 fn optional_attention_archive_contains_binary_docs_and_service_unit() {
-    let scratch = root()
-        .join("target")
-        .join(format!(
-            "release-package-test-{}-with-attention",
-            std::process::id()
-        ));
+    let scratch = root().join("target").join(format!(
+        "release-package-test-{}-with-attention",
+        std::process::id()
+    ));
     let first = scratch.join("first");
     if scratch.exists() {
         fs::remove_dir_all(&scratch).unwrap();
@@ -55,9 +127,11 @@ fn optional_attention_archive_contains_binary_docs_and_service_unit() {
         .find(|path| path.extension().is_some_and(|extension| extension == "gz"))
         .unwrap();
     let archive_name = archive.file_name().unwrap();
-    assert!(archive_name
-        .to_string_lossy()
-        .starts_with(&format!("agentd-{VERSION}-")));
+    assert!(
+        archive_name
+            .to_string_lossy()
+            .starts_with(&format!("agentd-{VERSION}-"))
+    );
     let listing = Command::new("tar")
         .arg("-tzf")
         .arg(&archive)
@@ -137,7 +211,9 @@ fn optional_attention_archive_contains_binary_docs_and_service_unit() {
     let service_unit = Command::new("tar")
         .arg("-xOzf")
         .arg(&archive)
-        .arg(format!("{package_name}/packaging/systemd/agentd-attention.service"))
+        .arg(format!(
+            "{package_name}/packaging/systemd/agentd-attention.service"
+        ))
         .output()
         .unwrap();
     assert!(service_unit.status.success());
@@ -167,8 +243,10 @@ fn core_archive_succeeds_when_optional_attention_binary_is_absent() {
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
-    assert!(String::from_utf8_lossy(&result.stderr)
-        .contains("warning: optional attention payload omitted"));
+    assert!(
+        String::from_utf8_lossy(&result.stderr)
+            .contains("warning: optional attention payload omitted")
+    );
 
     let archive = fs::read_dir(&output_dir)
         .unwrap()
@@ -238,6 +316,8 @@ fn core_archive_succeeds_when_optional_attention_binary_is_absent() {
         String::from_utf8(packaged_agentd.stdout).unwrap(),
         format!("agentd {VERSION}\n")
     );
+
+    assert_arch_installed_readme(&extracted, &scratch);
 
     fs::remove_dir_all(&scratch).unwrap();
 }
