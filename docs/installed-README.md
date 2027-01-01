@@ -359,8 +359,10 @@ codex resume
 The next interactive startup reviews each new or changed Agentd hook. Continuing
 without trust leaves that hook non-runnable. Trust approval makes only the
 approved current definition runnable. Codex computes and stores the hook hash.
-Agentd never reads or writes `config.toml`, `hooks.state`, or a trust hash, and it
-never enables a trust bypass. Agentd does not document or rely on an in-session
+Agentd never reads or writes the Codex configuration file
+(`$CODEX_HOME/config.toml`, or `$HOME/.codex/config.toml` when the variable is
+unset), Codex-owned hook trust state, or a trust hash. It never enables a trust
+bypass. Agentd does not document or rely on an in-session
 reload action. A process that already loaded and trusted the same unchanged
 declaration can report its next mapped event without another restart. A
 replacement process enters the roster with activity `unknown`; the first later
